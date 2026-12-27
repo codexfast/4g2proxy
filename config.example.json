@@ -1,0 +1,28 @@
+{
+  "tunnel_listen": "0.0.0.0:7443",
+  "public_addr": "IP_OU_DOMINIO_DA_VPS:7443",
+  "admin_listen": "0.0.0.0:8089",
+  "admin_user": "admin",
+  "admin_pass": "TROQUE-A-SENHA-DO-PAINEL",
+  "tls": {
+    "enabled": true,
+    "cert": "",
+    "key": ""
+  },
+  "phones": [
+    {
+      "name": "phone1",
+      "token": "TROQUE-POR-UM-TOKEN-FORTE-1",
+      "proxy_listen": "0.0.0.0:10801",
+      "proxy_user": "gilberto",
+      "proxy_pass": "TROQUE-A-SENHA-DO-PROXY-1"
+    },
+    {
+      "name": "phone2",
+      "token": "TROQUE-POR-UM-TOKEN-FORTE-2",
+      "proxy_listen": "0.0.0.0:10802",
+      "proxy_user": "gilberto",
+      "proxy_pass": "TROQUE-A-SENHA-DO-PROXY-2"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+services:
+  4g2proxy-server:
+    build: .
+    container_name: 4g2proxy-server
+    restart: unless-stopped
+    ports:
+      - "7443:7443"
+      - "10801-10900:10801-10900"
+      - "8089:8089"
+    volumes:
+      - ./data:/data

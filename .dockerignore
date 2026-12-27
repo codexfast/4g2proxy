@@ -1,0 +1,12 @@
+tools/
+decompiled/
+extracted/
+dist/
+android/
+data/
+docs/
+scripts/
+*.apk
+*.zip
+*.tgz
+*.log

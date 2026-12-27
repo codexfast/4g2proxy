@@ -1,0 +1,19 @@
+# Artefatos locais da análise (APK, decompilação, ferramentas)
+*.apk
+tools/
+extracted/
+decompiled/
+*.log
+
+# Binários e configs locais
+bin/
+dist/
+android/build/
+android/keystore.jks
+data/
+*.exe
+config.json
+tls-cert.pem
+tls-key.pem
+*.pem
+*.key
