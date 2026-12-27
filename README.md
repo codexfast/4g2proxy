@@ -1,5 +1,11 @@
 # 4g2proxy — celular 4G como proxy SOCKS5/HTTP (sistema próprio)
 
+[![build](https://github.com/codexfast/4g2proxy/actions/workflows/build.yml/badge.svg)](https://github.com/codexfast/4g2proxy/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/codexfast/4g2proxy)](https://github.com/codexfast/4g2proxy/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+⬇️ **APK e binários:** [Releases](https://github.com/codexfast/4g2proxy/releases)
+
 Sistema próprio, leve e sem serviço pago, para transformar um Android com dados
 móveis em proxy SOCKS5/HTTP acessível pela internet. É uma alternativa
 independente ao iProxy: o celular mantém um túnel reverso TLS até um VPS nosso e
