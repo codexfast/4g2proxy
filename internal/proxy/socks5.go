@@ -78,7 +78,7 @@ func (s *Server) handleSOCKS5(c net.Conn, br *bufio.Reader) {
 	_ = c.SetDeadline(time.Time{})
 
 	target := net.JoinHostPort(host, strconv.Itoa(port))
-	remote, err := s.Dialer.Dial("tcp", target)
+	remote, err := s.dial("tcp", target)
 	if err != nil {
 		code := byte(0x01)
 		if ne, ok := err.(net.Error); ok && ne.Timeout() {

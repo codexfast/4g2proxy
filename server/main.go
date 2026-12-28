@@ -30,6 +30,8 @@ import (
 	"syscall"
 	"time"
 
+	"4g2proxy/internal/proxy"
+	"4g2proxy/internal/tunnel"
 	"github.com/hashicorp/yamux"
 	qrcode "github.com/skip2/go-qrcode"
 )
@@ -63,19 +65,22 @@ type PhoneConfig struct {
 // ---------- handshake do túnel ----------
 
 type handshakeReq struct {
-	Token string `json:"token"`
-	Name  string `json:"name"`
+	Token   string `json:"token"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
 }
 
 type handshakeResp struct {
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	Version int    `json:"version"`
 }
 
 // ---------- estado em memória ----------
 
 type Phone struct {
-	cfg PhoneConfig
+	cfg   PhoneConfig
+	cfgMu sync.RWMutex
 
 	mu        sync.Mutex
 	session   *yamux.Session
@@ -91,10 +96,19 @@ type Phone struct {
 	egressBusy bool
 }
 
+func (p *Phone) config() PhoneConfig {
+	p.cfgMu.RLock()
+	defer p.cfgMu.RUnlock()
+	return p.cfg
+}
+
 func (p *Phone) close() {
-	if p.ln != nil {
-		_ = p.ln.Close()
-		p.ln = nil
+	p.mu.Lock()
+	ln := p.ln
+	p.ln = nil
+	p.mu.Unlock()
+	if ln != nil {
+		_ = ln.Close()
 	}
 	p.setSession(nil)
 }
@@ -191,7 +205,7 @@ func (s *Server) findPhone(token string) *Phone {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, p := range s.phones {
-		if p.cfg.Token == token {
+		if p.config().Token == token {
 			return p
 		}
 	}
@@ -199,12 +213,21 @@ func (s *Server) findPhone(token string) *Phone {
 }
 
 func (s *Server) startPhoneListener(p *Phone) error {
-	ln, err := net.Listen("tcp", p.cfg.ProxyListen)
+	cfg := p.config()
+	ln, err := net.Listen("tcp", cfg.ProxyListen)
 	if err != nil {
 		return err
 	}
+	p.mu.Lock()
 	p.ln = ln
-	log.Printf("[proxy] %s -> %s", p.cfg.Name, p.cfg.ProxyListen)
+	p.mu.Unlock()
+	s.servePhoneListener(p, ln)
+	return nil
+}
+
+func (s *Server) servePhoneListener(p *Phone, ln net.Listener) {
+	cfg := p.config()
+	log.Printf("[proxy] %s -> %s", cfg.Name, cfg.ProxyListen)
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -214,7 +237,6 @@ func (s *Server) startPhoneListener(p *Phone) error {
 			go s.handleProxyClient(p, c)
 		}
 	}()
-	return nil
 }
 
 const randomChars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -246,15 +268,20 @@ func validName(name string) bool {
 func (s *Server) phonesSliceLocked() []PhoneConfig {
 	out := make([]PhoneConfig, 0, len(s.phones))
 	for _, p := range s.phones {
-		out = append(out, p.cfg)
+		out = append(out, p.config())
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
 func (s *Server) saveConfigLocked() error {
-	s.cfg.Phones = s.phonesSliceLocked()
-	data, err := json.MarshalIndent(s.cfg, "", "  ")
+	return s.savePhonesLocked(s.phonesSliceLocked())
+}
+
+func (s *Server) savePhonesLocked(phones []PhoneConfig) error {
+	cfg := s.cfg
+	cfg.Phones = phones
+	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -262,7 +289,11 @@ func (s *Server) saveConfigLocked() error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.cfgPath)
+	if err := os.Rename(tmp, s.cfgPath); err != nil {
+		return err
+	}
+	s.cfg.Phones = phones
+	return nil
 }
 
 type addPhoneReq struct {
@@ -274,7 +305,7 @@ type addPhoneReq struct {
 
 func (s *Server) portInUseLocked(port int) bool {
 	for _, p := range s.phones {
-		_, pp, err := net.SplitHostPort(p.cfg.ProxyListen)
+		_, pp, err := net.SplitHostPort(p.config().ProxyListen)
 		if err == nil && pp == fmt.Sprintf("%d", port) {
 			return true
 		}
@@ -309,11 +340,14 @@ func (s *Server) addPhone(req addPhoneReq) (PhoneConfig, error) {
 	}
 	user := strings.TrimSpace(req.ProxyUser)
 	if user == "" {
-		user = "gilberto"
+		user = "usuario"
 	}
 	pass := strings.TrimSpace(req.ProxyPass)
 	if pass == "" {
 		pass = randomString(16)
+	}
+	if err := validateProxyAuth(user, pass); err != nil {
+		return PhoneConfig{}, err
 	}
 	pc := PhoneConfig{
 		Name:        name,
@@ -334,6 +368,89 @@ func (s *Server) addPhone(req addPhoneReq) (PhoneConfig, error) {
 	}
 	log.Printf("[phones] %s adicionado em %s", name, pc.ProxyListen)
 	return pc, nil
+}
+
+func validateProxyAuth(user, pass string) error {
+	if (user == "") != (pass == "") || len(user) > 255 || len(pass) > 255 || strings.Contains(user, ":") {
+		return errors.New("informe usuário e senha juntos (até 255 bytes); usuário não pode conter ':'")
+	}
+	return nil
+}
+
+type updatePhoneReq struct {
+	ProxyUser *string `json:"proxy_user"`
+	ProxyPass *string `json:"proxy_pass"`
+	ProxyPort *int    `json:"proxy_port"`
+}
+
+// Persist first; failed saves must not change credentials or the active port.
+func (s *Server) updatePhone(name string, req updatePhoneReq) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.phones[name]
+	if p == nil {
+		return errors.New("dispositivo não encontrado")
+	}
+	if req.ProxyUser == nil && req.ProxyPass == nil && req.ProxyPort == nil {
+		return errors.New("nenhuma alteração informada")
+	}
+	cfg := p.config()
+	if req.ProxyUser != nil {
+		cfg.ProxyUser = strings.TrimSpace(*req.ProxyUser)
+	}
+	if req.ProxyPass != nil {
+		cfg.ProxyPass = *req.ProxyPass
+	}
+	if err := validateProxyAuth(cfg.ProxyUser, cfg.ProxyPass); err != nil {
+		return err
+	}
+	var replacement net.Listener
+	if req.ProxyPort != nil {
+		port := *req.ProxyPort
+		if port < 1024 || port > 65535 {
+			return errors.New("porta inválida (1024–65535)")
+		}
+		host, oldPort, err := net.SplitHostPort(cfg.ProxyListen)
+		if err != nil {
+			return errors.New("porta atual inválida")
+		}
+		if oldPort != fmt.Sprint(port) {
+			if s.portInUseLocked(port) {
+				return errors.New("porta já usada por outro dispositivo")
+			}
+			cfg.ProxyListen = net.JoinHostPort(host, fmt.Sprint(port))
+			replacement, err = net.Listen("tcp", cfg.ProxyListen)
+			if err != nil {
+				return errors.New("não foi possível abrir a nova porta")
+			}
+		}
+	}
+	phones := s.phonesSliceLocked()
+	for i := range phones {
+		if phones[i].Name == name {
+			phones[i] = cfg
+		}
+	}
+	if err := s.savePhonesLocked(phones); err != nil {
+		if replacement != nil {
+			_ = replacement.Close()
+		}
+		return errors.New("não foi possível salvar config.json; alterações não aplicadas")
+	}
+	p.cfgMu.Lock()
+	p.cfg = cfg
+	p.cfgMu.Unlock()
+	if replacement != nil {
+		p.mu.Lock()
+		old := p.ln
+		p.ln = replacement
+		p.mu.Unlock()
+		s.servePhoneListener(p, replacement)
+		if old != nil {
+			_ = old.Close()
+		}
+	}
+	return nil
 }
 
 func (s *Server) removePhone(name string) bool {
@@ -372,11 +489,15 @@ func (s *Server) handleTunnel(raw net.Conn) {
 		return
 	}
 	phone := s.findPhone(req.Token)
-	if phone == nil || phone.cfg.Name != req.Name {
+	if phone == nil || phone.config().Name != req.Name {
 		_ = json.NewEncoder(raw).Encode(handshakeResp{OK: false, Error: "token/name inválido"})
 		return
 	}
-	if err := json.NewEncoder(raw).Encode(handshakeResp{OK: true}); err != nil {
+	if req.Version != tunnel.Version {
+		_ = json.NewEncoder(raw).Encode(handshakeResp{OK: false, Error: "atualize o APK/agente para a versão 1.3 ou superior"})
+		return
+	}
+	if err := json.NewEncoder(raw).Encode(handshakeResp{OK: true, Version: tunnel.Version}); err != nil {
 		return
 	}
 
@@ -386,13 +507,13 @@ func (s *Server) handleTunnel(raw net.Conn) {
 	cfg.ConnectionWriteTimeout = 10 * time.Second
 	cfg.LogOutput = io.Discard
 
-	sess, err := yamux.Server(raw, cfg)
+	sess, err := yamux.Server(&bufferedTunnelConn{Conn: raw, reader: br}, cfg)
 	if err != nil {
-		log.Printf("[tunnel] %s: yamux: %v", phone.cfg.Name, err)
+		log.Printf("[tunnel] %s: yamux: %v", req.Name, err)
 		return
 	}
 	phone.setSession(sess)
-	log.Printf("[tunnel] %s conectado (%s)", phone.cfg.Name, raw.RemoteAddr())
+	log.Printf("[tunnel] %s conectado (%s)", req.Name, raw.RemoteAddr())
 
 	<-sess.CloseChan()
 
@@ -402,8 +523,15 @@ func (s *Server) handleTunnel(raw net.Conn) {
 		phone.online = false
 	}
 	phone.mu.Unlock()
-	log.Printf("[tunnel] %s desconectado", phone.cfg.Name)
+	log.Printf("[tunnel] %s desconectado", req.Name)
 }
+
+type bufferedTunnelConn struct {
+	net.Conn
+	reader *bufio.Reader
+}
+
+func (c *bufferedTunnelConn) Read(b []byte) (int, error) { return c.reader.Read(b) }
 
 func (s *Server) handleProxyClient(phone *Phone, client net.Conn) {
 	defer client.Close()
@@ -411,41 +539,35 @@ func (s *Server) handleProxyClient(phone *Phone, client net.Conn) {
 	if sess == nil {
 		return
 	}
-	stream, err := sess.OpenStream()
-	if err != nil {
-		return
+	cfg := phone.config()
+	ps := proxy.New("", cfg.ProxyUser, cfg.ProxyPass)
+	ps.Dial = func(network, address string) (net.Conn, error) {
+		if network != "tcp" {
+			return nil, errors.New("somente TCP")
+		}
+		conn, err := tunnel.Open(sess, address)
+		if err != nil {
+			return nil, err
+		}
+		return &countedConn{Conn: conn, up: &phone.upBytes, down: &phone.downBytes}, nil
 	}
-	defer stream.Close()
-	relay(client, stream, &phone.upBytes, &phone.downBytes)
+	ps.ServeConn(client)
 }
 
-type countingWriter struct {
-	w io.Writer
-	n *atomic.Int64
+type countedConn struct {
+	net.Conn
+	up, down *atomic.Int64
 }
 
-func (c countingWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	if n > 0 {
-		c.n.Add(int64(n))
-	}
+func (c *countedConn) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	c.up.Add(int64(n))
 	return n, err
 }
-
-func relay(a, b net.Conn, ab, ba *atomic.Int64) {
-	done := make(chan struct{}, 2)
-	go func() {
-		_, _ = io.Copy(countingWriter{b, ab}, a)
-		done <- struct{}{}
-	}()
-	go func() {
-		_, _ = io.Copy(countingWriter{a, ba}, b)
-		done <- struct{}{}
-	}()
-	<-done
-	_ = a.Close()
-	_ = b.Close()
-	<-done
+func (c *countedConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.down.Add(int64(n))
+	return n, err
 }
 
 // ---------- admin ----------
@@ -501,22 +623,23 @@ func (s *Server) phoneStatuses() []phoneStatus {
 		list = append(list, p)
 	}
 	s.mu.RUnlock()
-	sort.Slice(list, func(i, j int) bool { return list[i].cfg.Name < list[j].cfg.Name })
+	sort.Slice(list, func(i, j int) bool { return list[i].config().Name < list[j].config().Name })
 
 	out := make([]phoneStatus, 0, len(list))
 	for _, p := range list {
+		cfg := p.config()
 		p.mu.Lock()
 		online := p.online
 		connAt := p.connAt
 		p.mu.Unlock()
 		st := phoneStatus{
-			Name:        p.cfg.Name,
+			Name:        cfg.Name,
 			Online:      online,
-			ProxyListen: p.cfg.ProxyListen,
-			ProxyAddr:   s.proxyAddr(p.cfg.ProxyListen),
-			ProxyUser:   p.cfg.ProxyUser,
-			ProxyPass:   p.cfg.ProxyPass,
-			HasAuth:     p.cfg.ProxyUser != "" || p.cfg.ProxyPass != "",
+			ProxyListen: cfg.ProxyListen,
+			ProxyAddr:   s.proxyAddr(cfg.ProxyListen),
+			ProxyUser:   cfg.ProxyUser,
+			ProxyPass:   cfg.ProxyPass,
+			HasAuth:     cfg.ProxyUser != "" || cfg.ProxyPass != "",
 			UpBytes:     p.upBytes.Load(),
 			DownBytes:   p.downBytes.Load(),
 		}
@@ -531,6 +654,7 @@ func (s *Server) phoneStatuses() []phoneStatus {
 
 func (s *Server) adminHandler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("/assets/", s.auth(http.FileServer(http.FS(panelAssets)).ServeHTTP))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
@@ -602,6 +726,23 @@ func (s *Server) adminHandler() http.Handler {
 		rest := strings.TrimPrefix(r.URL.Path, "/api/phone/")
 		parts := strings.Split(rest, "/")
 		name := parts[0]
+		if len(parts) == 1 && r.Method == http.MethodPatch {
+			var req updatePhoneReq
+			dec := json.NewDecoder(io.LimitReader(r.Body, 64*1024))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&req); err != nil {
+				http.Error(w, "JSON inválido", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if err := s.updatePhone(name, req); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+			return
+		}
 		if len(parts) == 1 && r.Method == http.MethodDelete {
 			if !s.removePhone(name) {
 				http.NotFound(w, r)
@@ -640,26 +781,25 @@ func (s *Server) adminHandler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		cfg := p.config()
 		serverAddr := s.cfg.PublicAddr
 		if serverAddr == "" {
 			serverAddr = r.Host
 		}
 		payload := struct {
-			Server string `json:"server"`
-			Name   string `json:"name"`
-			Token  string `json:"token"`
-			TLS    bool   `json:"tls"`
-			FP     string `json:"fp,omitempty"`
-			User   string `json:"user,omitempty"`
-			Pass   string `json:"pass,omitempty"`
+			Server  string `json:"server"`
+			Name    string `json:"name"`
+			Token   string `json:"token"`
+			TLS     bool   `json:"tls"`
+			FP      string `json:"fp,omitempty"`
+			Version int    `json:"version"`
 		}{
-			Server: serverAddr,
-			Name:   p.cfg.Name,
-			Token:  p.cfg.Token,
-			TLS:    s.cfg.TLS.Enabled,
-			FP:     s.tlsFP,
-			User:   p.cfg.ProxyUser,
-			Pass:   p.cfg.ProxyPass,
+			Server:  serverAddr,
+			Name:    cfg.Name,
+			Token:   cfg.Token,
+			TLS:     s.cfg.TLS.Enabled,
+			FP:      s.tlsFP,
+			Version: tunnel.Version,
 		}
 		data, err := json.Marshal(payload)
 		if err != nil {

@@ -29,6 +29,7 @@ public class AgentService extends Service {
     private static final int NOTIF_ID = 1;
 
     public static volatile boolean RUNNING = false;
+    public static volatile boolean CONNECTED = false;
     public static volatile String LAST_LINE = "";
 
     private Process process;
@@ -220,6 +221,7 @@ public class AgentService extends Service {
             }
         }
         RUNNING = false;
+        CONNECTED = false;
         super.onDestroy();
     }
 
@@ -228,8 +230,7 @@ public class AgentService extends Service {
         String server = prefs.getString("server", "");
         String name = prefs.getString("name", "");
         String token = prefs.getString("token", "");
-        String user = prefs.getString("user", "");
-        String pass = prefs.getString("pass", "");
+        prefs.edit().remove("user").remove("pass").apply();
         String fp = prefs.getString("fp", "");
         boolean tls = prefs.getBoolean("tls", true);
 
@@ -250,8 +251,6 @@ public class AgentService extends Service {
                 cmd.add(name);
                 cmd.add("--token");
                 cmd.add(token);
-                cmd.add("--listen");
-                cmd.add("127.0.0.1:1080");
                 if (tls) {
                     cmd.add("--tls");
                     if (fp != null && !fp.trim().isEmpty()) {
@@ -261,14 +260,6 @@ public class AgentService extends Service {
                         cmd.add("--insecure");
                     }
                 }
-                if (user != null && !user.isEmpty()) {
-                    cmd.add("--user");
-                    cmd.add(user);
-                }
-                if (pass != null && !pass.isEmpty()) {
-                    cmd.add("--pass");
-                    cmd.add(pass);
-                }
 
                 ProcessBuilder pb = new ProcessBuilder(cmd);
                 pb.redirectErrorStream(true);
@@ -276,6 +267,7 @@ public class AgentService extends Service {
                 if (controlPort > 0) {
                     pb.environment().put("FOURGTWOPROXY_CTL", "127.0.0.1:" + controlPort);
                 }
+                CONNECTED = false;
                 process = pb.start();
 
                 BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
@@ -285,12 +277,15 @@ public class AgentService extends Service {
                     Log.i(TAG, line);
                     String st;
                     if (line.contains("[tunnel] conectado")) {
+                        CONNECTED = true;
                         st = "Online: túnel conectado";
                     } else if (line.contains("[proxy] SOCKS5/HTTP")) {
                         st = "Proxy local ativo";
                     } else if (line.contains("reconectando")) {
+                        CONNECTED = false;
                         st = "Reconectando ao servidor...";
                     } else if (line.contains("servidor recusou")) {
+                        CONNECTED = false;
                         st = "Servidor recusou: verifique nome/token";
                     } else {
                         st = line;
@@ -298,6 +293,7 @@ public class AgentService extends Service {
                     updateNotification(st);
                 }
                 int code = process.waitFor();
+                CONNECTED = false;
                 if (stopping) {
                     break;
                 }
@@ -307,6 +303,7 @@ public class AgentService extends Service {
             } catch (InterruptedException ie) {
                 break;
             } catch (Exception e) {
+                CONNECTED = false;
                 if (stopping) {
                     break;
                 }
@@ -347,7 +344,8 @@ public class AgentService extends Service {
         }
         b.setContentTitle("4G2Proxy")
                 .setContentText(text)
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(0xFF6750A4)
                 .setOngoing(true)
                 .setContentIntent(pi);
         return b.build();

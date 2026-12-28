@@ -15,6 +15,8 @@ type Server struct {
 	User   string
 	Pass   string
 	Dialer *net.Dialer
+	// Dial overrides destination connections, e.g. to use a phone's tunnel.
+	Dial func(network, address string) (net.Conn, error)
 }
 
 func New(addr, user, pass string) *Server {
@@ -42,12 +44,13 @@ func (s *Server) ListenAndServe() error {
 		if err != nil {
 			return err
 		}
-		go s.serve(c)
+		go s.ServeConn(c)
 	}
 }
 
-func (s *Server) serve(c net.Conn) {
+func (s *Server) ServeConn(c net.Conn) {
 	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(30 * time.Second))
 	br := bufio.NewReader(c)
 	first, err := br.Peek(1)
 	if err != nil {
@@ -58,6 +61,13 @@ func (s *Server) serve(c net.Conn) {
 	} else {
 		s.handleHTTP(c, br)
 	}
+}
+
+func (s *Server) dial(network, address string) (net.Conn, error) {
+	if s.Dial != nil {
+		return s.Dial(network, address)
+	}
+	return s.Dialer.Dial(network, address)
 }
 
 func sameSecret(a, b string) bool {

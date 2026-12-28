@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"4g2proxy/internal/proxy"
+	"4g2proxy/internal/tunnel"
 
 	"github.com/hashicorp/yamux"
 )
@@ -46,13 +47,15 @@ type config struct {
 }
 
 type handshakeReq struct {
-	Token string `json:"token"`
-	Name  string `json:"name"`
+	Token   string `json:"token"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
 }
 
 type handshakeResp struct {
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	Version int    `json:"version"`
 }
 
 type bufferedConn struct {
@@ -72,7 +75,7 @@ func main() {
 	flag.BoolVar(&cfg.Insecure, "insecure", false, "não validar certificado TLS do servidor")
 	flag.StringVar(&cfg.CA, "ca", "", "caminho do certificado do servidor para validar TLS")
 	flag.StringVar(&cfg.Fingerprint, "fp", "", "fingerprint SHA-256 do certificado do servidor (pin)")
-	flag.StringVar(&cfg.Listen, "listen", "127.0.0.1:1080", "endereço local do proxy SOCKS5/HTTP")
+	flag.StringVar(&cfg.Listen, "listen", "", "proxy local opcional para CLI; vazio = somente túnel")
 	flag.StringVar(&cfg.User, "user", "", "usuário do proxy (opcional)")
 	flag.StringVar(&cfg.Pass, "pass", "", "senha do proxy (opcional)")
 	flag.IntVar(&rotateEveryMin, "rotate-every", 0, "trocar IP a cada N minutos (0 desliga)")
@@ -87,16 +90,16 @@ func main() {
 	cfg.RotateEvery = time.Duration(rotateEveryMin) * time.Minute
 	configureDNS(cfg.DNS)
 
-	// Proxy local (SOCKS5 + HTTP na mesma porta).
-	ps := proxy.New(cfg.Listen, cfg.User, cfg.Pass)
-	go func() {
-		if err := ps.ListenAndServe(); err != nil {
-			log.Fatalf("[proxy] %v", err)
-		}
-	}()
-	localProxy := dialAddr(cfg.Listen)
-	// pequena espera para o listener subir
-	time.Sleep(200 * time.Millisecond)
+	// An optional standalone CLI proxy is independent of the VPS proxy.
+	// Android does not enable a local listener or receive proxy credentials.
+	if cfg.Listen != "" {
+		ps := proxy.New(cfg.Listen, cfg.User, cfg.Pass)
+		go func() {
+			if err := ps.ListenAndServe(); err != nil {
+				log.Fatalf("[proxy] %v", err)
+			}
+		}()
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -108,7 +111,7 @@ func main() {
 	backoff := time.Second
 	for {
 		start := time.Now()
-		err := runTunnel(ctx, &cfg, localProxy)
+		err := runTunnel(ctx, &cfg)
 		if ctx.Err() != nil {
 			return
 		}
@@ -169,17 +172,6 @@ func configureDNS(flagValue string) {
 	log.Printf("[dns] resolvedores: %s", strings.Join(servers, ","))
 }
 
-func dialAddr(listen string) string {
-	host, port, err := net.SplitHostPort(listen)
-	if err != nil {
-		return listen
-	}
-	if host == "" || host == "0.0.0.0" || host == "::" {
-		host = "127.0.0.1"
-	}
-	return net.JoinHostPort(host, port)
-}
-
 func rotateLoop(ctx context.Context, every time.Duration, cmd string) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -196,7 +188,7 @@ func rotateLoop(ctx context.Context, every time.Duration, cmd string) {
 	}
 }
 
-func runTunnel(ctx context.Context, cfg *config, localProxy string) error {
+func runTunnel(ctx context.Context, cfg *config) error {
 	d := net.Dialer{Timeout: 10 * time.Second}
 	raw, err := d.DialContext(ctx, "tcp", cfg.Server)
 	if err != nil {
@@ -245,7 +237,7 @@ func runTunnel(ctx context.Context, cfg *config, localProxy string) error {
 
 	br := bufio.NewReader(conn)
 	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
-	if err := json.NewEncoder(conn).Encode(handshakeReq{Token: cfg.Token, Name: cfg.Name}); err != nil {
+	if err := json.NewEncoder(conn).Encode(handshakeReq{Token: cfg.Token, Name: cfg.Name, Version: tunnel.Version}); err != nil {
 		return err
 	}
 	line, err := br.ReadBytes('\n')
@@ -259,6 +251,9 @@ func runTunnel(ctx context.Context, cfg *config, localProxy string) error {
 	}
 	if !resp.OK {
 		return fmt.Errorf("servidor recusou: %s", resp.Error)
+	}
+	if resp.Version != tunnel.Version {
+		return errors.New("atualize o servidor da VPS para a versão 1.3 ou superior")
 	}
 
 	yc := yamux.DefaultConfig()
@@ -282,27 +277,21 @@ func runTunnel(ctx context.Context, cfg *config, localProxy string) error {
 		go func(st *yamux.Stream) {
 			defer st.Close()
 			br := bufio.NewReader(st)
-			first, err := br.Peek(1)
+			_ = st.SetDeadline(time.Now().Add(20 * time.Second))
+			line, err := br.ReadSlice('\n')
 			if err != nil {
 				return
 			}
-			// Stream de controle começa com NUL; SOCKS5 começa com 0x05 e HTTP com letra.
-			if first[0] == 0x00 {
-				line, err := br.ReadString('\n')
-				if err != nil {
-					return
-				}
-				cmd := strings.TrimSpace(strings.TrimPrefix(line, "\x00CTRL "))
+			command := strings.TrimSuffix(string(line), "\n")
+			if strings.HasPrefix(command, "\x00CTRL ") {
+				cmd := strings.TrimPrefix(command, "\x00CTRL ")
 				resp := handleControl(cmd)
 				_, _ = io.WriteString(st, resp+"\n")
 				return
 			}
-			up, err := net.DialTimeout("tcp", localProxy, 5*time.Second)
-			if err != nil {
-				return
+			if strings.HasPrefix(command, tunnel.DialPrefix) {
+				tunnel.Serve(st, br, strings.TrimPrefix(command, tunnel.DialPrefix))
 			}
-			defer up.Close()
-			relayBuffered(st, br, up)
 		}(stream)
 	}
 }
@@ -387,20 +376,4 @@ func controlJava(cmd string) string {
 		return "erro: " + err.Error()
 	}
 	return strings.TrimSpace(line)
-}
-
-func relayBuffered(stream net.Conn, streamReader io.Reader, up net.Conn) {
-	done := make(chan struct{}, 2)
-	go func() {
-		_, _ = io.Copy(up, streamReader)
-		done <- struct{}{}
-	}()
-	go func() {
-		_, _ = io.Copy(stream, up)
-		done <- struct{}{}
-	}()
-	<-done
-	_ = stream.Close()
-	_ = up.Close()
-	<-done
 }

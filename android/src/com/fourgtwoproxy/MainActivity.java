@@ -1,10 +1,8 @@
 package com.fourgtwoproxy;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -15,376 +13,182 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.text.InputType;
-import android.view.Gravity;
-import android.view.View;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-
+import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.json.JSONObject;
 
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
     private static final int REQ_NOTIF = 1;
     private static final int REQ_QR = 100;
-
-    private EditText etServer, etName, etToken, etUser, etPass, etFp;
-    private CheckBox cbTls, cbBoot;
-    private Button btnStart, btnStop, btnBattery;
-    private TextView tvStatus, tvNet;
+    private MaterialButton btnStart, btnStop, btnBattery, btnScan;
+    private TextView tvStatus, tvNet, tvBattery, tvName, tvMessage, tvPairing, tvConnection;
     private SharedPreferences prefs;
-    private String lastNet = "";
-    private String lastStatus = "";
-    private boolean lastBatteryOk = true;
-    private boolean starting = false;
-    private long startClickedAt = 0;
+    private boolean starting;
+    private long startClickedAt;
     private final Handler handler = new Handler(Looper.getMainLooper());
-
     private final Runnable uiTick = new Runnable() {
-        @Override
-        public void run() {
+        @Override public void run() {
             updateUi();
             handler.postDelayed(this, 1000);
         }
     };
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("cfg", MODE_PRIVATE);
-
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(16);
-        root.setPadding(pad, pad, pad, pad);
-        scroll.addView(root);
-
-        TextView title = new TextView(this);
-        title.setText("4G2Proxy");
-        title.setTextSize(26);
-        title.setTextColor(Color.rgb(11, 87, 208));
-        title.setGravity(Gravity.CENTER);
-        root.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("Celular 4G como proxy SOCKS5/HTTP via VPS");
-        sub.setTextSize(13);
-        sub.setPadding(0, dp(4), 0, dp(12));
-        sub.setGravity(Gravity.CENTER);
-        root.addView(sub);
-
-        etServer = addField(root, "Servidor (host:porta do túnel)", "vps.exemplo.com:7443", prefs.getString("server", ""), InputType.TYPE_TEXT_VARIATION_URI);
-        etName = addField(root, "Nome do celular (configurado no servidor)", "phone1", prefs.getString("name", ""), InputType.TYPE_CLASS_TEXT);
-        etToken = addField(root, "Token", "", prefs.getString("token", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-
-        cbTls = new CheckBox(this);
-        cbTls.setText("Usar TLS no túnel");
-        cbTls.setChecked(prefs.getBoolean("tls", true));
-        root.addView(cbTls);
-
-        etFp = addField(root, "Fingerprint TLS SHA-256 (opcional; vazio = aceitar autoassinado)", "", prefs.getString("fp", ""), InputType.TYPE_CLASS_TEXT);
-
-        etUser = addField(root, "Usuário do proxy (opcional)", "", prefs.getString("user", ""), InputType.TYPE_CLASS_TEXT);
-        etPass = addField(root, "Senha do proxy (opcional)", "", prefs.getString("pass", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-
-        cbBoot = new CheckBox(this);
-        cbBoot.setText("Iniciar automaticamente ao ligar o celular");
-        cbBoot.setChecked(prefs.getBoolean("boot", false));
-        root.addView(cbBoot);
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, dp(12), 0, dp(8));
-
-        btnStart = new Button(this);
-        btnStart.setText("INICIAR");
-        btnStart.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startAgent();
-            }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        row.addView(btnStart, lp);
-
-        btnStop = new Button(this);
-        btnStop.setText("PARAR");
-        btnStop.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                stopAgent();
-            }
-        });
-        row.addView(btnStop, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(row);
-
-        LinearLayout rowQr = new LinearLayout(this);
-        rowQr.setOrientation(LinearLayout.HORIZONTAL);
-        rowQr.setPadding(0, 0, 0, dp(8));
-
-        Button btnScan = new Button(this);
-        btnScan.setText("LER QR");
-        btnScan.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivityForResult(new Intent(MainActivity.this, QrScanActivity.class), REQ_QR);
-            }
-        });
-        rowQr.addView(btnScan, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        btnBattery = new Button(this);
-        btnBattery.setText("BATERIA");
-        btnBattery.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                requestBatteryExemption();
-            }
-        });
-        rowQr.addView(btnBattery, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        root.addView(rowQr);
-
-        tvNet = new TextView(this);
-        tvNet.setTextSize(14);
-        tvNet.setPadding(0, dp(8), 0, dp(4));
-        root.addView(tvNet);
-
-        tvStatus = new TextView(this);
-        tvStatus.setTextSize(13);
-        tvStatus.setPadding(0, dp(4), 0, dp(8));
-        root.addView(tvStatus);
-
-        TextView help = new TextView(this);
-        help.setTextSize(12);
-        help.setText("Não usa VPN: o app abre um túnel de saída TLS até o VPS, então não precisa de permissão de VPN. "
-                + "Para sair pelo 4G, desligue o Wi-Fi do celular. "
-                + "No cliente, use SOCKS5 ou HTTP em IP_DO_VPS:porta_do_celular. "
-                + "Use LIBERAR BATERIA para o Android não parar o agente por economia de energia.");
-        help.setPadding(0, dp(8), 0, 0);
-        root.addView(help);
-
-        setContentView(scroll);
+        // Proxy credentials now belong exclusively to the VPS.
+        prefs.edit().remove("user").remove("pass").apply();
+        setContentView(R.layout.activity_main);
+        btnStart = findViewById(R.id.start_button);
+        btnStop = findViewById(R.id.stop_button);
+        btnBattery = findViewById(R.id.battery_button);
+        btnScan = findViewById(R.id.scan_button);
+        tvStatus = findViewById(R.id.service_status);
+        tvNet = findViewById(R.id.network_status);
+        tvBattery = findViewById(R.id.battery_status);
+        tvName = findViewById(R.id.device_name);
+        tvMessage = findViewById(R.id.agent_message);
+        tvPairing = findViewById(R.id.pairing_hint);
+        tvConnection = findViewById(R.id.connection_hint);
+        btnStart.setOnClickListener(v -> startAgent());
+        btnStop.setOnClickListener(v -> stopAgent());
+        btnBattery.setOnClickListener(v -> requestBatteryExemption());
+        btnScan.setOnClickListener(v ->
+                startActivityForResult(new Intent(this, QrScanActivity.class), REQ_QR));
+        updateUi();
     }
 
-    private EditText addField(LinearLayout parent, String hint, String def, String value, int inputType) {
-        EditText et = new EditText(this);
-        et.setHint(hint);
-        et.setSingleLine(true);
-        et.setInputType(inputType);
-        et.setText(value);
-        et.setContentDescription(hint);
-        parent.addView(et);
-        return et;
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        handler.post(uiTick);
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        handler.removeCallbacks(uiTick);
-    }
-
-    private void saveFields(boolean running) {
-        prefs.edit()
-                .putString("server", etServer.getText().toString().trim())
-                .putString("name", etName.getText().toString().trim())
-                .putString("token", etToken.getText().toString().trim())
-                .putString("user", etUser.getText().toString().trim())
-                .putString("pass", etPass.getText().toString())
-                .putString("fp", etFp.getText().toString().trim())
-                .putBoolean("tls", cbTls.isChecked())
-                .putBoolean("boot", cbBoot.isChecked())
-                .putBoolean("running", running)
-                .apply();
+    private boolean isPaired() {
+        return !prefs.getString("server", "").isEmpty()
+                && !prefs.getString("name", "").isEmpty()
+                && !prefs.getString("token", "").isEmpty();
     }
 
     private void startAgent() {
-        String server = etServer.getText().toString().trim();
-        String name = etName.getText().toString().trim();
-        String token = etToken.getText().toString().trim();
-        if (server.isEmpty() || name.isEmpty() || token.isEmpty()) {
-            Toast.makeText(this, "Preencha servidor, nome e token", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        saveFields(true);
-
+        if (!isPaired()) return;
+        prefs.edit().putBoolean("running", true).apply();
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
         }
-
         starting = true;
         startClickedAt = System.currentTimeMillis();
-        updateUi();
+        AgentService.LAST_LINE = "";
+        AgentService.CONNECTED = false;
         Intent i = new Intent(this, AgentService.class);
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForegroundService(i);
-        } else {
-            startService(i);
-        }
-        Toast.makeText(this, "Agente iniciando...", Toast.LENGTH_SHORT).show();
-        if (!isBatteryExempt()) {
-            requestBatteryExemption();
-        }
-    }
-
-    private boolean isBatteryExempt() {
-        try {
-            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
-        } catch (Exception e) {
-            return true;
-        }
-    }
-
-    private void requestBatteryExemption() {
-        if (isBatteryExempt()) {
-            Toast.makeText(this, "Bateria já liberada para o 4G2Proxy", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-            i.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(i);
-        } catch (Exception e) {
-            try {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            } catch (Exception ignored) {
-                Toast.makeText(this, "Não foi possível abrir as configurações de bateria", Toast.LENGTH_SHORT).show();
-            }
-        }
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+        else startService(i);
+        updateUi();
+        if (!isBatteryExempt()) requestBatteryExemption();
     }
 
     private void stopAgent() {
         starting = false;
         prefs.edit().putBoolean("running", false).apply();
         stopService(new Intent(this, AgentService.class));
-        Toast.makeText(this, "Agente parado", Toast.LENGTH_SHORT).show();
+        updateUi();
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_QR && resultCode == RESULT_OK && data != null) {
-            applyQr(data.getStringExtra("qr"));
-        }
-    }
-
-    private void applyQr(String qr) {
-        if (qr == null) {
-            return;
-        }
+    private boolean isBatteryExempt() {
         try {
-            JSONObject o = new JSONObject(qr.trim());
-            etServer.setText(o.optString("server", etServer.getText().toString()));
-            etName.setText(o.optString("name", etName.getText().toString()));
-            etToken.setText(o.optString("token", etToken.getText().toString()));
-            etUser.setText(o.optString("user", ""));
-            etPass.setText(o.optString("pass", ""));
-            etFp.setText(o.optString("fp", ""));
-            if (o.has("tls")) {
-                cbTls.setChecked(o.optBoolean("tls", true));
-            }
-            saveFields(false);
-            if (AgentService.RUNNING) {
-                stopAgent();
-            }
-            Toast.makeText(this, "Configuração carregada do QR. Toque INICIAR.", Toast.LENGTH_LONG).show();
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) { return false; }
+    }
+
+    private void requestBatteryExemption() {
+        if (isBatteryExempt()) return;
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(i);
         } catch (Exception e) {
-            Toast.makeText(this, "QR inválido (esperado JSON de configuração)", Toast.LENGTH_LONG).show();
+            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+            catch (Exception ignored) {
+                Toast.makeText(this, "Não foi possível abrir as configurações de bateria", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_QR || resultCode != RESULT_OK || data == null) return;
+        try {
+            JSONObject qr = new JSONObject(data.getStringExtra("qr"));
+            final String server = qr.getString("server").trim();
+            final String name = qr.getString("name").trim();
+            final String token = qr.getString("token").trim();
+            final boolean tls = qr.optBoolean("tls", true);
+            final String fingerprint = qr.optString("fp", "").trim();
+            if (server.isEmpty() || name.isEmpty() || token.isEmpty()) throw new IllegalArgumentException();
+            Runnable apply = () -> {
+                if (AgentService.RUNNING || starting) stopAgent();
+                prefs.edit().putString("server", server).putString("name", name)
+                        .putString("token", token).putBoolean("tls", tls).putString("fp", fingerprint)
+                        .remove("user").remove("pass").putBoolean("running", false).apply();
+                AgentService.LAST_LINE = "";
+                updateUi();
+                Toast.makeText(this, "Celular pareado. Toque em Iniciar.", Toast.LENGTH_LONG).show();
+            };
+            if (AgentService.RUNNING || starting) {
+                new MaterialAlertDialogBuilder(this).setTitle("Trocar pareamento?")
+                        .setMessage("A conexão atual será parada para usar o novo QR.")
+                        .setNegativeButton("Cancelar", null)
+                        .setPositiveButton("Parear", (dialog, which) -> apply.run()).show();
+            } else apply.run();
+        } catch (Exception e) {
+            Toast.makeText(this, "QR inválido. Use o QR de um dispositivo no painel.", Toast.LENGTH_LONG).show();
+        }
+    }
 
+    @Override protected void onResume() {
+        super.onResume();
+        handler.post(uiTick);
+    }
+    @Override protected void onPause() {
+        handler.removeCallbacks(uiTick);
+        super.onPause();
+    }
+
+    private void setText(TextView view, String value) {
+        if (!value.contentEquals(view.getText())) view.setText(value);
+    }
 
     private void updateUi() {
-        String net;
+        String net = "Sem rede";
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            Network n = cm.getActiveNetwork();
+            Network n = cm == null ? null : cm.getActiveNetwork();
             NetworkCapabilities caps = n == null ? null : cm.getNetworkCapabilities(n);
-            if (caps == null) {
-                net = "Sem rede";
-            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                net = "Wi-Fi ativo — desligue o Wi-Fi para sair pelo 4G";
-            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-                net = "Rede móvel (4G) ativa";
-            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-                net = "Ethernet ativa";
-            } else {
-                net = "Outra rede ativa";
+            if (caps != null) {
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) net = "Wi-Fi ativo";
+                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) net = "Dados móveis ativos";
+                else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) net = "Ethernet ativa";
+                else net = "Outra rede ativa";
             }
-        } catch (Exception e) {
-            net = "Rede: ?";
-        }
-        if (!net.equals(lastNet)) {
-            lastNet = net;
-            tvNet.setText(net);
-            tvNet.setTextColor(net.startsWith("Wi-Fi") || net.equals("Sem rede") ? Color.rgb(180, 90, 0) : Color.rgb(20, 110, 40));
-        }
-
+        } catch (Exception e) { net = "Rede indisponível"; }
+        setText(tvNet, net);
         boolean running = AgentService.RUNNING;
-        if (running) {
-            starting = false;
-        }
-        boolean showStarting = !running && starting && (System.currentTimeMillis() - startClickedAt < 8000);
-        if (running) {
-            if (btnStart.isEnabled()) {
-                btnStart.setEnabled(false);
-            }
-            btnStart.setText("RODANDO");
-            if (!btnStop.isEnabled()) {
-                btnStop.setEnabled(true);
-            }
-        } else if (showStarting) {
-            if (btnStart.isEnabled()) {
-                btnStart.setEnabled(false);
-            }
-            btnStart.setText("INICIANDO...");
-            if (btnStop.isEnabled()) {
-                btnStop.setEnabled(false);
-            }
-        } else {
-            starting = false;
-            if (!btnStart.isEnabled()) {
-                btnStart.setEnabled(true);
-            }
-            btnStart.setText("INICIAR");
-            if (btnStop.isEnabled()) {
-                btnStop.setEnabled(false);
-            }
-        }
-
-        boolean batteryOk = isBatteryExempt();
-        if (batteryOk != lastBatteryOk || btnBattery.getText().toString().isEmpty()) {
-            lastBatteryOk = batteryOk;
-            btnBattery.setText(batteryOk ? "BATERIA OK" : "LIBERAR BATERIA");
-        }
-
-        String last = AgentService.LAST_LINE;
-        StringBuilder sb = new StringBuilder();
-        sb.append(running ? "Agente: RODANDO" : "Agente: parado");
-        if (running && last != null && !last.isEmpty()) {
-            sb.append("\n").append(last);
-        }
-        sb.append("\nProxy local: 127.0.0.1:1080 (SOCKS5/HTTP)");
-        sb.append(batteryOk ? "\nBateria: otimização desativada (ok)" : "\nBateria: otimização ATIVA — toque LIBERAR BATERIA");
-        String status = sb.toString();
-        if (!status.equals(lastStatus)) {
-            lastStatus = status;
-            tvStatus.setText(status);
-        }
+        if (running) starting = false;
+        boolean pending = !running && starting && System.currentTimeMillis() - startClickedAt < 8000;
+        if (!pending) starting = false;
+        boolean paired = isPaired();
+        btnStart.setEnabled(paired && !running && !pending);
+        btnStop.setEnabled(running || pending);
+        setText(btnStart, pending ? "Iniciando…" : "Iniciar");
+        setText(tvStatus, running ? (AgentService.CONNECTED ? "Compartilhando internet" : "Conectando à VPS…")
+                : pending ? "Iniciando…" : "Compartilhamento parado");
+        setText(tvConnection, running ? "Mantenha este celular conectado à internet." : "Toque em Iniciar quando quiser compartilhar.");
+        boolean exempt = isBatteryExempt();
+        setText(tvBattery, exempt ? "Bateria liberada" : "Otimização de bateria ativa");
+        btnBattery.setEnabled(!exempt);
+        setText(btnBattery, exempt ? "Bateria configurada" : "Liberar bateria");
+        setText(tvName, paired ? prefs.getString("name", "") : "Celular não pareado");
+        setText(tvPairing, paired ? "Pareado com o painel da VPS" : "Adicione um dispositivo no painel e leia o QR.");
+        setText(btnScan, paired ? "Trocar pareamento por QR" : "Parear por QR code");
+        String line = AgentService.LAST_LINE;
+        setText(tvMessage, line == null || line.isEmpty() ? "Nenhuma conexão iniciada nesta execução." : line);
     }
 }

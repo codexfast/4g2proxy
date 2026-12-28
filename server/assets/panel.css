@@ -1,0 +1,16 @@
+/* Layout only; controls and colors use Tabler's standard components. */
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.navbar-brand { font-size: 1.125rem; font-weight: 600; }
+.navbar-brand img { border-radius: 4px; }
+.navbar-brand { gap: 12px; }
+.panel-toolbar input { max-width: 240px; }
+.table { white-space: nowrap; }
+.table button { text-align: left; }
+.logs { max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.qr-image { width: 100%; max-width: 340px; background: white; padding: 12px; }
+#detail-ip { overflow-wrap: anywhere; }
+.tab-pane:focus-visible { outline: 2px solid var(--tblr-primary); }
+@media (max-width: 575px) {
+  .panel-toolbar { width: 100%; }
+  .panel-toolbar input { min-width: 0; max-width: none; }
+}

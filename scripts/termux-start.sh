@@ -19,4 +19,4 @@ termux-wake-lock 2>/dev/null || true
 SERVER="$1"; NAME="$2"; TOKEN="$3"
 shift 3
 
-exec "$BIN" --server "$SERVER" --name "$NAME" --token "$TOKEN" --listen 127.0.0.1:1080 "$@"
+exec "$BIN" --server "$SERVER" --name "$NAME" --token "$TOKEN" "$@"

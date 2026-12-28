@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FourG2Proxy" parent="Theme.FourG2Proxy.Base">
+        <item name="android:navigationBarColor">#FFFBFE</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

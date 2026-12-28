@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pt-BR" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4G2Proxy — Dispositivos</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tabler.min.css">
+  <link rel="stylesheet" href="assets/panel.css">
+  <script src="assets/tabler.min.js" defer></script>
+  <script src="assets/panel.js" defer></script>
+</head>
+<body>
+<header class="navbar navbar-expand-sm">
+  <div class="container-xl">
+    <a href="./" class="navbar-brand"><img src="assets/logo.svg" width="32" height="32" alt="" class="me-2">4G2Proxy</a>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <span class="text-secondary small d-none d-sm-inline" id="server-address"></span>
+      <span class="badge bg-secondary-lt" id="tls-status">Carregando</span>
+    </div>
+  </div>
+</header>
+<main class="container-xl py-4">
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link active" id="devices-label" data-bs-toggle="tab" data-bs-target="#devices-tab" type="button" role="tab" aria-controls="devices-tab" aria-selected="true">Dispositivos <span class="badge bg-secondary-lt ms-2" id="total-count">—</span></button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" id="logs-label" data-bs-toggle="tab" data-bs-target="#logs-tab" type="button" role="tab" aria-controls="logs-tab" aria-selected="false">Logs</button></li>
+  </ul>
+  <div class="alert alert-danger mt-3 d-none" id="refresh-error" role="alert"></div>
+  <div class="tab-content pt-4">
+    <section class="tab-pane active show" id="devices-tab" role="tabpanel" aria-labelledby="devices-label">
+      <div class="card">
+        <div class="card-header flex-wrap gap-3">
+          <h1 class="card-title">Dispositivos</h1>
+          <div class="ms-auto d-flex gap-2 panel-toolbar">
+            <input class="form-control" id="search" type="search" placeholder="Buscar dispositivo" aria-label="Buscar dispositivo">
+            <button class="btn btn-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#add-modal">+ Adicionar</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover card-table">
+            <thead><tr><th scope="col">Nome</th><th scope="col">Status</th><th scope="col">IP de saída</th><th scope="col">Porta</th><th scope="col">Download / upload</th><th scope="col"><span class="visually-hidden">Ações</span></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="card-body text-center text-secondary" id="empty-state">Carregando dispositivos…</div>
+        <div class="card-footer d-flex justify-content-between flex-wrap gap-2 text-secondary small">
+          <span id="summary">Aguardando dados do servidor</span>
+          <span id="updated">Atualização a cada 4 s</span>
+        </div>
+      </div>
+    </section>
+    <section class="tab-pane" id="logs-tab" role="tabpanel" aria-labelledby="logs-label">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Logs do servidor</h2></div>
+        <div class="card-body"><p id="logs-error" class="text-danger d-none" role="alert"></p><pre id="logs" class="logs mb-0">Carregando…</pre></div>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="modal modal-blur fade" id="detail-modal" tabindex="-1" aria-labelledby="detail-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title" id="detail-title">Dispositivo</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+    <div class="modal-body">
+      <div class="mb-3"><span class="badge" id="detail-status"></span><span id="detail-ip" class="font-monospace ms-2"></span></div>
+      <label class="form-label" for="detail-host">Host</label>
+      <div class="input-group mb-3"><input class="form-control font-monospace" id="detail-host" readonly><button class="btn" data-copy="host">Copiar</button></div>
+      <label class="form-label" for="detail-port">Porta</label>
+      <div class="input-group mb-3"><input class="form-control" id="detail-port" readonly><button class="btn" data-copy="port">Copiar</button></div>
+      <label class="form-label" for="detail-user">Usuário</label>
+      <div class="input-group mb-3"><input class="form-control" id="detail-user" readonly autocomplete="off"><button class="btn" data-copy="user">Copiar</button></div>
+      <label class="form-label" for="detail-pass">Senha</label>
+      <div class="input-group mb-3"><input class="form-control" id="detail-pass" type="password" readonly autocomplete="off"><button class="btn" id="reveal-password" aria-pressed="false">Mostrar</button><button class="btn" data-copy="pass">Copiar</button></div>
+      <button class="btn w-100" data-copy="all">Copiar configuração do proxy</button>
+      <dl class="row mt-3 mb-0 small"><dt class="col-5">Conectado desde</dt><dd class="col-7" id="detail-since">—</dd><dt class="col-5">Download / upload</dt><dd class="col-7" id="detail-traffic">—</dd></dl>
+      <p class="text-secondary small mb-0">SOCKS5 e HTTP usam a mesma porta. Trocar IP usa modo avião e exige root (su) no celular.</p>
+      <p class="small mt-3 mb-0" id="detail-feedback" role="status"></p>
+    </div>
+    <div class="modal-footer flex-wrap">
+      <button class="btn btn-outline-danger me-auto" id="delete-phone">Remover</button>
+      <button class="btn" id="edit-proxy">Editar proxy</button>
+      <button class="btn" id="show-qr">QR code</button>
+      <button class="btn btn-primary" id="rotate-ip">Trocar IP</button>
+    </div>
+  </div></div>
+</div>
+<div class="modal modal-blur fade" id="edit-modal" tabindex="-1" aria-labelledby="edit-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="edit-form">
+    <div class="modal-header"><h2 class="modal-title" id="edit-title">Editar proxy</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+    <div class="modal-body">
+      <label class="form-label" for="edit-port">Porta pública</label>
+      <input class="form-control" id="edit-port" type="number" min="1024" max="65535" required>
+      <div class="form-hint mb-3">O Docker Compose publica 10801–10900. Outras portas precisam ser liberadas na VPS.</div>
+      <label class="form-label" for="edit-user">Usuário do proxy</label>
+      <input class="form-control mb-3" id="edit-user" required maxlength="255" autocomplete="off">
+      <label class="form-label" for="edit-pass">Nova senha</label>
+      <input class="form-control" id="edit-pass" type="password" maxlength="255" placeholder="Vazio mantém a senha atual" autocomplete="new-password">
+      <p class="text-secondary small mt-3 mb-0">A VPS aplica as alterações às novas conexões. Não é preciso ler outro QR nem configurar o celular.</p>
+      <div class="alert alert-danger mt-3 mb-0 d-none" id="edit-error" role="alert"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary" id="save-proxy">Salvar alterações</button></div>
+  </form></div>
+</div>
+<div class="modal modal-blur fade" id="add-modal" tabindex="-1" aria-labelledby="add-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="add-form">
+    <div class="modal-header"><h2 class="modal-title" id="add-title">Adicionar dispositivo</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+    <div class="modal-body">
+      <label class="form-label" for="new-name">Nome</label><input class="form-control" id="new-name" required pattern="[a-z0-9_-]{2,32}" maxlength="32" placeholder="phone1" autocomplete="off">
+      <div class="form-hint mb-3">2 a 32 caracteres: letras minúsculas, números, - ou _.</div>
+      <label class="form-label" for="new-user">Usuário do proxy</label><input class="form-control mb-3" id="new-user" value="usuario" autocomplete="off">
+      <label class="form-label" for="new-pass">Senha do proxy</label><input class="form-control mb-3" id="new-pass" type="password" placeholder="Vazio para gerar automaticamente" autocomplete="new-password">
+      <label class="form-label" for="new-port">Porta pública</label><input class="form-control" id="new-port" type="number" min="10801" max="10900" placeholder="Automática (10801–10900)">
+      <div class="form-hint">Depois de criar, leia o QR pelo app Android.</div>
+      <div class="alert alert-danger mt-3 mb-0 d-none" id="add-error" role="alert"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary" id="create-phone">Criar e mostrar QR</button></div>
+  </form></div>
+</div>
+<div class="modal modal-blur fade" id="qr-modal" tabindex="-1" aria-labelledby="qr-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title" id="qr-title">Configuração por QR</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+    <div class="modal-body text-center">
+      <p class="text-secondary">No Android, abra o 4G2Proxy e toque em <strong>Parear por QR code</strong>.</p>
+      <img id="qr-image" class="qr-image" alt="QR de configuração do dispositivo">
+      <p id="qr-error" class="text-danger d-none" role="alert">Não foi possível carregar o QR. Feche e tente novamente.</p>
+      <p class="small text-secondary mt-3">O QR contém apenas o pareamento com a VPS. Usuário e senha do proxy ficam no servidor.</p>
+    </div>
+    <div class="modal-footer"><button class="btn" id="qr-copy">Copiar configuração do proxy</button><button class="btn btn-primary" data-bs-dismiss="modal">Fechar</button></div>
+  </div></div>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div class="toast" id="notice" role="status" aria-live="polite"><div class="d-flex"><div class="toast-body" id="notice-text"></div><button class="btn-close m-auto me-2" data-bs-dismiss="toast" aria-label="Fechar"></button></div></div>
+</div>
+</body>
+</html>

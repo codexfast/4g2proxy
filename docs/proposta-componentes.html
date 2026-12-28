@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4G2Proxy — Tabler e Material Design</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0/dist/css/tabler.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.29.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mdui@2.1.4/mdui.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+<script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0/dist/js/tabler.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/mdui@2.1.4/mdui.global.js" defer></script>
+<style>
+/* Only preview layout. Buttons, tables, forms and Android controls come from the libraries above. */
+body{margin:0;padding:0;background:var(--background,#fff);color:var(--foreground,#182433);font:14px/1.5 system-ui,sans-serif}
+.preview-heading{margin:0 0 16px;font-size:16px;font-weight:600}.preview-heading small{display:block;font-size:12px;font-weight:400;color:var(--muted-foreground,#626976);margin-top:4px}
+.web-preview{color:#182433;background:#f6f8fb;border:1px solid #dce1e7;border-radius:var(--radius,8px);padding:16px;min-width:0}
+.web-preview .navbar{padding:12px 16px;min-height:auto;border-radius:4px}.web-preview .navbar-brand{font-size:18px}.web-preview .nav-tabs{margin-top:20px}.web-preview .tab-content{padding-top:20px}.web-preview .table{white-space:nowrap}.web-preview .ti{font-size:18px;vertical-align:-2px}.web-preview .btn .ti{margin-right:6px}.web-preview .card-header{flex-wrap:wrap;gap:12px}.web-preview .card-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.web-preview .table td{vertical-align:middle}.web-preview .btn-icon .ti{margin-right:0}.web-preview .search{max-width:230px}
+.app-section{margin-top:30px}.app-grid{display:grid;grid-template-columns:repeat(2,minmax(0,360px));gap:24px;align-items:start}.app-caption{font-size:13px;margin:0 0 10px;color:var(--muted-foreground,#626976)}
+.android{font-family:Roboto,Arial,sans-serif;background:rgb(var(--mdui-color-surface));color:rgb(var(--mdui-color-on-surface));border:1px solid #c4c7c5;border-radius:var(--radius,12px);padding:16px;min-width:0}
+.android .status-bar{display:flex;justify-content:space-between;padding:0 6px 16px;font-size:12px}.android .app-title{display:flex;align-items:center;justify-content:space-between;font-size:22px;padding:0 0 12px}.android .app-title span{font-weight:400}
+.android mdui-tab-panel{padding-top:12px}.android mdui-text-field{width:100%;margin-bottom:16px}.android mdui-list-item{--mdui-typescale-body-large-size:15px}.android .app-actions{display:flex;gap:10px;flex-wrap:wrap;padding:16px 0}.android .app-copy{font-size:12px;line-height:1.6;padding:12px 0;color:rgb(var(--mdui-color-on-surface-variant))}.android .form-caption{font-size:14px;font-weight:500;margin:16px 0}.android .message{font-family:monospace;font-size:12px;overflow-wrap:anywhere;padding:12px 0}.android mdui-tabs{min-height:510px}.android .app-feedback{font-size:12px;min-height:20px;margin-top:8px}
+.preview-footer{margin:20px 0 0;font-size:12px;color:var(--muted-foreground,#626976)}.preview-footer a{color:var(--foreground,#182433);text-decoration:underline}.modal .form-control{min-width:0}.modal .ti{font-size:20px}.preview-message{min-height:24px;margin-top:12px;font-size:12px;color:#626976}
+@media(max-width:650px){.app-grid{grid-template-columns:minmax(0,360px)}.web-preview .card-header .ms-auto{margin-left:0!important}.web-preview{padding:16px}.web-preview .navbar .text-secondary{display:none}.web-preview .search{max-width:none;width:100%}}
+</style>
+</head>
+<body>
+<h1 class="preview-heading">Painel · Tabler<small>Componentes padrão do Tabler 1.0 / Bootstrap 5.3. Clique em um dispositivo para abrir os detalhes.</small></h1>
+<section class="web-preview" data-bs-theme="light" aria-label="Prévia do painel">
+<nav class="navbar navbar-expand-sm">
+<span class="navbar-brand m-0"><i class="ti ti-access-point me-2" aria-hidden="true"></i>4G2Proxy</span>
+<span class="ms-auto text-secondary small">proxy.example.com:7443</span>
+<span class="badge bg-blue-lt ms-3">TLS</span>
+</nav>
+<ul class="nav nav-tabs" role="tablist">
+<li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#devices-tab" type="button" role="tab" aria-selected="true"><i class="ti ti-devices me-2"></i>Dispositivos <span class="badge bg-secondary-lt ms-2">3</span></button></li>
+<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#logs-tab" type="button" role="tab" aria-selected="false"><i class="ti ti-terminal-2 me-2"></i>Logs</button></li>
+</ul>
+<div class="tab-content">
+<div id="devices-tab" class="tab-pane active show" role="tabpanel">
+<div class="card">
+<div class="card-header"><h2 class="card-title">Dispositivos</h2><div class="ms-auto d-flex gap-2 flex-wrap"><div class="input-icon search"><span class="input-icon-addon"><i class="ti ti-search"></i></span><input class="form-control" id="search-device" aria-label="Buscar dispositivo" placeholder="Buscar dispositivo"></div><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#add-modal"><i class="ti ti-plus"></i>Adicionar</button></div></div>
+<div class="table-responsive">
+<table class="table table-vcenter card-table table-hover">
+<thead><tr><th>Nome</th><th>Status</th><th>IP de saída</th><th>Porta</th><th>Download / upload</th><th class="w-1"></th></tr></thead>
+<tbody id="device-rows"></tbody>
+</table></div>
+<div class="card-footer text-secondary"><span>3 dispositivos · 2 online · 1 offline</span><span>Atualização a cada 4 s</span></div>
+</div>
+<div class="preview-message" id="web-message" aria-live="polite"></div>
+</div>
+<div id="logs-tab" class="tab-pane" role="tabpanel"><div class="card"><div class="card-header"><h2 class="card-title">Logs do servidor</h2><span class="ms-auto text-secondary small">Exemplo estático</span></div><div class="card-body"><pre class="mb-0">14:32:01  phone1: túnel conectado
+14:32:04  phone2: túnel conectado
+14:32:08  phone3: sem sessão ativa</pre></div></div></div>
+</div>
+</section>
+
+<section class="app-section">
+<h2 class="preview-heading">Android · Material Design 3<small>Controles reais da biblioteca MDUI nesta prévia web. No APK, a proposta é usar Material Components para Android.</small></h2>
+<div class="app-grid">
+<div><p class="app-caption">Tela principal</p><div class="android mdui-theme-light">
+<div class="status-bar"><span>9:41</span><span>4G · 86%</span></div>
+<div class="app-title"><span>4G2Proxy</span><mdui-button-icon icon="qr_code_scanner" aria-label="Ler QR" data-app-action="No APK, abre o leitor de QR existente."></mdui-button-icon></div>
+<mdui-tabs value="status" full-width>
+<mdui-tab value="status">Status</mdui-tab><mdui-tab value="connection">Conexão</mdui-tab>
+<mdui-tab-panel slot="panel" value="status">
+<mdui-list>
+<mdui-list-item icon="smartphone" headline="phone1" description="Dispositivo" nonclickable></mdui-list-item>
+<mdui-list-item icon="play_circle_outline" headline="Serviço em execução" description="Agente iniciado neste celular" nonclickable></mdui-list-item>
+<mdui-divider></mdui-divider>
+<mdui-list-item icon="signal_cellular_alt" headline="Dados móveis" description="Wi-Fi desligado" nonclickable></mdui-list-item>
+<mdui-list-item icon="battery_full" headline="Bateria liberada" description="Sem otimização para este app" nonclickable></mdui-list-item>
+</mdui-list>
+<div class="app-actions"><mdui-button icon="stop" data-app-action="Demonstração: o botão para o agente no celular. Nenhuma conexão real foi alterada.">Parar</mdui-button><mdui-button variant="outlined" icon="qr_code_scanner" data-app-action="No APK, abre o leitor de QR existente.">Ler QR</mdui-button></div>
+<mdui-divider></mdui-divider>
+<div class="form-caption">Última mensagem do agente</div><div class="message">Túnel conectado ao servidor</div>
+<div class="app-copy">Serviço ativo não confirma conexão ao VPS. Confira a mensagem do agente ou o status no painel.</div>
+</mdui-tab-panel>
+<mdui-tab-panel slot="panel" value="connection">
+<mdui-text-field variant="outlined" label="Servidor" value="proxy.example.com:7443"></mdui-text-field>
+<mdui-text-field variant="outlined" label="Nome do dispositivo" value="phone1"></mdui-text-field>
+<mdui-text-field variant="outlined" label="Token" type="password" value="token-demonstrativo" toggle-password></mdui-text-field>
+<div class="app-copy">Dados fictícios. As alterações desta prévia não são salvas.</div>
+<mdui-button data-app-action="Demonstração: aplicar a configuração requer reiniciar o agente.">Aplicar e reiniciar</mdui-button>
+</mdui-tab-panel>
+</mdui-tabs>
+<div class="app-feedback" aria-live="polite"></div>
+</div></div>
+<div><p class="app-caption">Configuração e preferências</p><div class="android mdui-theme-light">
+<div class="status-bar"><span>9:41</span><span>4G · 86%</span></div>
+<div class="app-title"><span>4G2Proxy</span><mdui-button-icon icon="qr_code_scanner" aria-label="Ler QR" data-app-action="No APK, abre o leitor de QR existente."></mdui-button-icon></div>
+<mdui-tabs value="connection" full-width>
+<mdui-tab value="connection">Conexão</mdui-tab><mdui-tab value="preferences">Preferências</mdui-tab>
+<mdui-tab-panel slot="panel" value="connection">
+<mdui-text-field variant="outlined" label="Servidor" value="proxy.example.com:7443"></mdui-text-field>
+<mdui-text-field variant="outlined" label="Nome do dispositivo" value="phone1"></mdui-text-field>
+<mdui-text-field variant="outlined" label="Token" type="password" value="token-demonstrativo" toggle-password></mdui-text-field>
+<mdui-list><mdui-list-item icon="lock_outline" nonclickable>Usar TLS<mdui-switch slot="end-icon" checked aria-label="Usar TLS"></mdui-switch></mdui-list-item></mdui-list>
+<mdui-text-field variant="outlined" label="Fingerprint SHA-256" helper="Importado pelo QR do painel" placeholder="Fingerprint do certificado"></mdui-text-field>
+<div class="app-actions"><mdui-button data-app-action="Demonstração: aplicar a configuração requer reiniciar o agente.">Aplicar e reiniciar</mdui-button></div>
+</mdui-tab-panel>
+<mdui-tab-panel slot="panel" value="preferences">
+<mdui-list><mdui-list-item icon="restart_alt" headline="Iniciar com o celular" description="Executar após reiniciar o Android" nonclickable><mdui-switch slot="end-icon" checked aria-label="Iniciar com o celular"></mdui-switch></mdui-list-item></mdui-list>
+<mdui-divider></mdui-divider><div class="form-caption">Autenticação do proxy</div>
+<mdui-text-field variant="outlined" label="Usuário" value="usuario-demo"></mdui-text-field>
+<mdui-text-field variant="outlined" label="Senha" type="password" value="senha-demonstrativa" toggle-password></mdui-text-field>
+<mdui-button variant="outlined" icon="battery_full" data-app-action="No APK, abre a configuração de otimização de bateria.">Configurar bateria</mdui-button>
+<div class="app-copy">Sem root, o proxy funciona normalmente. A troca remota de IP por modo avião exige root.</div>
+</mdui-tab-panel>
+</mdui-tabs>
+<div class="app-feedback" aria-live="polite"></div>
+</div></div>
+</div>
+</section>
+<p class="preview-footer">Prévia com dados fictícios. Bibliotecas: <a href="https://tabler.io" target="_blank" rel="noreferrer">Tabler</a> e <a href="https://www.mdui.org/en/" target="_blank" rel="noreferrer">MDUI / Material Design</a>. Estilos e scripts carregados por CDN. Nenhuma chamada à API do 4G2Proxy.</p>
+
+<div class="modal modal-blur fade" id="detail-modal" tabindex="-1" aria-labelledby="detail-title" aria-hidden="true" data-bs-theme="light">
+<div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+<div class="modal-header"><h3 class="modal-title" id="detail-title">phone1</h3><button class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+<div class="modal-body"><div class="mb-3"><span class="badge bg-green-lt" id="detail-status">Online</span><span class="ms-2 text-secondary" id="detail-ip"></span></div>
+<label class="form-label" for="proxy-address">Endereço do proxy</label><div class="input-group mb-3"><input class="form-control font-monospace" id="proxy-address" readonly><button class="btn" data-web-action="Prévia: configuração copiada. Dados apenas demonstrativos.">Copiar</button></div>
+<div class="row"><div class="col-6"><label class="form-label" for="proxy-user">Usuário</label><input class="form-control" id="proxy-user" value="usuario-demo" readonly></div><div class="col-6"><label class="form-label" for="proxy-password">Senha</label><div class="input-group"><input class="form-control" id="proxy-password" value="senha-demonstrativa" type="password" readonly><button class="btn btn-icon" id="show-password" aria-label="Mostrar ou ocultar senha"><i class="ti ti-eye"></i></button></div></div></div>
+<p class="text-secondary small mt-3 mb-0">A mesma porta atende SOCKS5 e HTTP. Trocar IP requer root no celular.</p><div class="small mt-2" id="modal-feedback" aria-live="polite"></div></div>
+<div class="modal-footer"><button class="btn btn-outline-danger me-auto" data-web-action="Demonstração: a remoção exigirá confirmação e desconectará este dispositivo.">Remover</button><button class="btn" data-web-action="Demonstração: o QR de configuração seria exibido aqui.">QR code</button><button class="btn btn-primary" id="rotate-button" data-web-action="Demonstração: solicitação de modo avião. Nenhum comando enviado.">Trocar IP</button></div>
+</div></div></div>
+<div class="modal modal-blur fade" id="add-modal" tabindex="-1" aria-labelledby="add-title" aria-hidden="true" data-bs-theme="light"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+<div class="modal-header"><h3 class="modal-title" id="add-title">Adicionar dispositivo</h3><button class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div><div class="modal-body">
+<label class="form-label" for="new-name">Nome</label><input class="form-control mb-3" id="new-name" placeholder="phone4">
+<label class="form-label" for="new-user">Usuário do proxy</label><input class="form-control mb-3" id="new-user" placeholder="usuario">
+<label class="form-label" for="new-pass">Senha do proxy</label><input class="form-control mb-3" id="new-pass" type="password" placeholder="Vazio para gerar automaticamente">
+<label class="form-label" for="new-port">Porta</label><input class="form-control" id="new-port" type="number" min="10801" max="10900" placeholder="Automática (10801–10900)"><div class="form-hint">O próximo passo é ler o QR pelo app Android.</div><div id="add-feedback" class="mt-3 small" aria-live="polite"></div></div>
+<div class="modal-footer"><button class="btn" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" id="create-demo">Criar e mostrar QR</button></div>
+</div></div></div>
+<script>
+const demoPhones=[
+{name:'phone1',online:true,ip:'198.51.100.24',port:10801,traffic:'1,2 GB / 164 MB'},
+{name:'phone2',online:true,ip:'203.0.113.72',port:10802,traffic:'640 MB / 120 MB'},
+{name:'phone3',online:false,ip:'—',port:10803,traffic:'0 B / 0 B'}
+];
+const rows=document.getElementById('device-rows');
+function renderRows(){
+const q=document.getElementById('search-device').value.toLowerCase();
+const list=demoPhones.filter(p=>p.name.includes(q));
+rows.innerHTML=list.map(p=>`<tr><td><button class="btn btn-link p-0" data-phone="${p.name}" data-bs-toggle="modal" data-bs-target="#detail-modal">${p.name}</button></td><td><span class="badge ${p.online?'bg-green-lt':'bg-secondary-lt'}">${p.online?'Online':'Offline'}</span></td><td class="font-monospace">${p.ip}</td><td>${p.port}</td><td class="text-secondary">${p.traffic}</td><td><button class="btn btn-sm" data-phone="${p.name}" data-bs-toggle="modal" data-bs-target="#detail-modal">Detalhes</button></td></tr>`).join('')||'<tr><td colspan="6" class="text-center text-secondary py-4">Nenhum dispositivo encontrado.</td></tr>';
+}
+document.getElementById('search-device').addEventListener('input',renderRows);
+document.addEventListener('click',e=>{
+const b=e.target.closest('[data-phone],[data-web-action],[data-app-action]');
+if(!b)return;
+if(b.dataset.phone){const p=demoPhones.find(p=>p.name===b.dataset.phone);document.getElementById('detail-title').textContent=p.name;document.getElementById('detail-ip').textContent=p.ip;document.getElementById('detail-status').textContent=p.online?'Online':'Offline';document.getElementById('detail-status').className='badge '+(p.online?'bg-green-lt':'bg-secondary-lt');document.getElementById('proxy-address').value='proxy.example.com:'+p.port;document.getElementById('proxy-password').type='password';document.getElementById('rotate-button').disabled=!p.online;document.getElementById('modal-feedback').textContent=''}
+if(b.dataset.webAction)document.getElementById('modal-feedback').textContent=b.dataset.webAction;
+if(b.dataset.appAction)b.closest('.android').querySelector('.app-feedback').textContent=b.dataset.appAction;
+});
+document.getElementById('show-password').onclick=()=>{const p=document.getElementById('proxy-password');p.type=p.type==='password'?'text':'password'};
+document.getElementById('create-demo').onclick=()=>{document.getElementById('add-feedback').textContent='Prévia do fluxo. Nenhum dispositivo foi criado.'};
+renderRows();
+</script>
+</body>
+</html>

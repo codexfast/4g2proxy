@@ -9,6 +9,8 @@ decompiled/
 bin/
 dist/
 android/build/
+android/.gradle/
+android/local.properties
 android/keystore.jks
 data/
 *.exe

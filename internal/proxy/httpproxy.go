@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 )
 
 func (s *Server) handleHTTP(c net.Conn, br *bufio.Reader) {
@@ -21,6 +22,7 @@ func (s *Server) handleHTTP(c net.Conn, br *bufio.Reader) {
 		_, _ = fmt.Fprintf(c, "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"4g2proxy\"\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
 		return
 	}
+	_ = c.SetDeadline(time.Time{})
 
 	if req.Method == http.MethodConnect {
 		host := req.Host
@@ -30,7 +32,7 @@ func (s *Server) handleHTTP(c net.Conn, br *bufio.Reader) {
 		if !strings.Contains(host, ":") {
 			host = net.JoinHostPort(host, "443")
 		}
-		remote, err := s.Dialer.Dial("tcp", host)
+		remote, err := s.dial("tcp", host)
 		if err != nil {
 			_, _ = io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 			return
@@ -59,6 +61,9 @@ func (s *Server) handleHTTP(c net.Conn, br *bufio.Reader) {
 	tr := &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if s.Dial != nil {
+				return s.Dial(network, addr)
+			}
 			return s.Dialer.DialContext(ctx, network, addr)
 		},
 		DisableKeepAlives: true,

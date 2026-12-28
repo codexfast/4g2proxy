@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:layout_width="match_parent" android:layout_height="?attr/actionBarSize">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp">
+            <ImageView android:id="@+id/brand_logo" android:layout_width="32dp" android:layout_height="32dp"
+                android:src="@drawable/ic_brand" android:contentDescription="@null"/>
+            <TextView android:id="@+id/brand_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="16dp" android:text="4G2Proxy"
+                android:textAppearance="@style/TextAppearance.Material3.TitleLarge"/>
+        </LinearLayout>
+    </com.google.android.material.appbar.MaterialToolbar>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:padding="24dp">
+            <TextView android:id="@+id/device_name" style="@style/StatusValue"/>
+            <TextView android:id="@+id/pairing_hint" style="@style/StatusDescription"/>
+            <TextView android:id="@+id/service_status" style="@style/StatusValue" android:accessibilityLiveRegion="polite"/>
+            <TextView android:id="@+id/connection_hint" style="@style/StatusDescription"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:layout_marginTop="12dp">
+                <com.google.android.material.button.MaterialButton android:id="@+id/start_button"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Iniciar"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/stop_button"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="12dp" android:text="Parar"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/scan_button"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Parear por QR code"/>
+            <com.google.android.material.divider.MaterialDivider android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="24dp"/>
+            <TextView android:id="@+id/network_status" style="@style/StatusValue"/>
+            <TextView style="@style/StatusDescription" android:text="Desligue o Wi-Fi para compartilhar os dados móveis."/>
+            <TextView android:id="@+id/battery_status" style="@style/StatusValue"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/battery_button"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Liberar bateria"/>
+            <TextView style="@style/SectionTitle" android:text="Conexão com a VPS"/>
+            <TextView android:id="@+id/agent_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textIsSelectable="true"/>
+            <TextView style="@style/StatusDescription" android:layout_marginTop="24dp"
+                android:text="Portas, usuário e senha são gerenciados no painel da VPS. Este app apenas compartilha a conexão do celular."/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
