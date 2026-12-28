@@ -22,6 +22,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import com.fourgtwoproxy.rotation.ShizukuRotation;
 
 public class AgentService extends Service {
     private static final String TAG = "4g2proxy";
@@ -41,6 +44,8 @@ public class AgentService extends Service {
     private ServerSocket controlServer;
     private int controlPort = 0;
     private volatile boolean controlRunning = false;
+    private final String controlToken = UUID.randomUUID().toString();
+    private final AtomicBoolean rotating = new AtomicBoolean();
 
     @Override
     public void onCreate() {
@@ -87,18 +92,40 @@ public class AgentService extends Service {
             @Override
             public void run() {
                 try {
+                    s.setSoTimeout(5000);
                     BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream()));
                     Writer w = new OutputStreamWriter(s.getOutputStream());
+                    if (!controlToken.equals(r.readLine())) {
+                        w.write("erro: controle não autorizado\n");
+                        w.flush();
+                        return;
+                    }
                     String cmd = r.readLine();
                     if ("rotate".equals(cmd == null ? null : cmd.trim())) {
+                        if (ShizukuRotation.enabled(AgentService.this) && ShizukuRotation.available()) {
+                            String result = ShizukuRotation.rotate(AgentService.this);
+                            w.write(result + "\n");
+                            w.flush();
+                            LAST_LINE = result;
+                            return;
+                        }
                         if (!hasRoot()) {
-                            w.write("erro: modo avião remoto requer root (su)\n");
+                            w.write(ShizukuRotation.enabled(AgentService.this)
+                                    ? "erro: " + ShizukuRotation.state(AgentService.this) + "\n"
+                                    : "erro: configure Shizuku no menu do app ou autorize root (su)\n");
                             w.flush();
                             return;
                         }
-                        w.write("rotação iniciada\n");
-                        w.flush();
-                        rotateAirplane();
+                        if (!rotating.compareAndSet(false, true)) {
+                            w.write("erro: rotação já em andamento\n");
+                            w.flush();
+                            return;
+                        }
+                        try {
+                            w.write("rotação iniciada\n");
+                            w.flush();
+                            rotateAirplane();
+                        } finally { rotating.set(false); }
                     } else {
                         w.write("erro: comando desconhecido\n");
                         w.flush();
@@ -136,14 +163,15 @@ public class AgentService extends Service {
     }
 
     private void rotateAirplane() {
-        Log.i(TAG, "Modo avião: ligando");
-        toggleAirplane(true);
         try {
+            Log.i(TAG, "Modo avião: ligando");
+            toggleAirplane(true);
             Thread.sleep(5000);
         } catch (InterruptedException ignored) {
+        } finally {
+            Log.i(TAG, "Modo avião: desligando");
+            toggleAirplane(false);
         }
-        Log.i(TAG, "Modo avião: desligando");
-        toggleAirplane(false);
     }
 
     private String runSysCmd(String[] cmd) {
@@ -266,6 +294,7 @@ public class AgentService extends Service {
                 pb.environment().put("HOME", getFilesDir().getAbsolutePath());
                 if (controlPort > 0) {
                     pb.environment().put("FOURGTWOPROXY_CTL", "127.0.0.1:" + controlPort);
+                    pb.environment().put("FOURGTWOPROXY_CTL_TOKEN", controlToken);
                 }
                 CONNECTED = false;
                 process = pb.start();

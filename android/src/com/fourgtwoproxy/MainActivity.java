@@ -42,6 +42,18 @@ public class MainActivity extends AppCompatActivity {
         // Proxy credentials now belong exclusively to the VPS.
         prefs.edit().remove("user").remove("pass").apply();
         setContentView(R.layout.activity_main);
+        com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.getMenu().add("Troca de IP sem root").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
+        toolbar.setOnMenuItemClickListener(item -> {
+            if (Build.VERSION.SDK_INT < 24) {
+                new MaterialAlertDialogBuilder(this).setTitle("Troca de IP sem root")
+                        .setMessage("A integração Shizuku requer Android 7 ou superior. O proxy continua funcionando neste aparelho.")
+                        .setPositiveButton("OK", null).show();
+                return true;
+            }
+            startActivity(new Intent(this, com.fourgtwoproxy.rotation.RotationActivity.class));
+            return true;
+        });
         btnStart = findViewById(R.id.start_button);
         btnStop = findViewById(R.id.stop_button);
         btnBattery = findViewById(R.id.battery_button);

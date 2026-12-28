@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Shizuku API requires 24. Its provider and every entry point are disabled
+         on 23 so the core proxy can still run on Android 6. -->
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.api"/>
 
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -12,12 +16,23 @@
 
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <queries>
+        <package android:name="moe.shizuku.privileged.api"/>
+    </queries>
 
     <application
         android:label="4G2Proxy"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
         android:theme="@style/Theme.FourG2Proxy">
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="@bool/shizuku_supported"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <activity android:name=".rotation.RotationActivity" android:exported="false"/>
 
         <activity
             android:name=".MainActivity"

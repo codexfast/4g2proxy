@@ -47,7 +47,7 @@ usa dados fictícios de demonstração.
 | **Painel web** | Tabler, tabela pesquisável, detalhes e credenciais por dispositivo, QR, online/offline, IP de saída, tráfego e logs |
 | **Proxy** | SOCKS5 e HTTP na mesma porta, autenticação opcional por usuário/senha |
 | **Conexão** | Túnel reverso com TLS e multiplexação yamux; o celular não precisa receber conexões de entrada |
-| **Troca de IP** | Ciclo de modo avião comandado pelo painel, em celulares com root |
+| **Troca de IP** | Ciclo de modo avião pelo painel, com Shizuku opcional ou root |
 
 O app **não é uma VPN** e não usa `VpnService`. Para a saída ser pela rede
 móvel, desligue o Wi-Fi do telefone.
@@ -194,6 +194,7 @@ de quatro barras foi preservada, com a cor roxa da paleta Material.
 - **Parear por QR:** recebe os dados de conexão com a VPS.
 - **Iniciar / Parar:** controla o compartilhamento.
 - **Estado:** mostra conexão, rede, bateria e última mensagem do agente.
+- **Menu → Troca de IP sem root:** configuração opcional do Shizuku.
 
 Portas e credenciais do proxy são administradas exclusivamente no painel.
 O APK não abre um proxy local. Ao atualizar, mantém o pareamento existente
@@ -240,12 +241,17 @@ do Android e do fabricante ainda podem afetar a execução em segundo plano.
 **Detalhes → Trocar IP** envia um comando ao telefone, que ativa o modo
 avião, aguarda cerca de 5 segundos e o desativa localmente.
 
-- **Requer root (`su`)** autorizado para o app.
+- Use **Shizuku autorizado** ou **root (`su`)** no celular.
+- Shizuku é uma instalação separada e opcional. No menu do app, abra
+  **Troca de IP sem root** para instalar, autorizar e testar.
+  Veja o [guia de configuração e limitações](docs/SHIZUKU.md).
 - `WRITE_SECURE_SETTINGS` via ADB, sozinho, não é suficiente para esse fluxo.
-- Sem root, o proxy funciona normalmente; a troca de rede deve ser manual.
+- Sem Shizuku ou root, o proxy funciona normalmente; a troca de rede é manual.
 - Reconectar à rede não garante um IP diferente: isso depende da operadora.
 
 ## Painel e API
+
+Veja [autenticação, exemplos e respostas da API de rotação](docs/API.md).
 
 O painel usa **Tabler 1.0 / Bootstrap 5.3**, com os arquivos CSS e JavaScript
 embutidos no binário Go. Não depende de CDN para abrir. A logo original
@@ -275,6 +281,7 @@ automaticamente. Remover um dispositivo desconecta sua sessão.
 | `PATCH` | `/api/phone/<nome>` | Alterar `proxy_user`, `proxy_pass` e/ou `proxy_port` |
 | `DELETE` | `/api/phone/<nome>` | Remover dispositivo |
 | `POST` | `/api/phone/<nome>/airplane` | Solicitar ciclo de modo avião |
+| `POST` | `/api/phone/<nome>/rotate` | Iniciar ciclo de rotação; retorna `202 Accepted` |
 | `GET` | `/qr/<nome>.png` | QR de configuração do app |
 
 Exceto `/healthz`, essas rotas usam a autenticação configurada para o painel.
@@ -291,7 +298,7 @@ como dados de acesso.
 | Erro de TLS após trocar certificado | Leia um QR novo para atualizar o fingerprint |
 | Funciona com a tela ligada e para depois | Libere a otimização de bateria e confira restrições de segundo plano do fabricante |
 | Proxy não conecta | Confira status online, porta atribuída, firewall do VPS e autenticação do proxy |
-| Troca de IP retorna “requer root” | Autorize `su` ou alterne modo avião/dados móveis manualmente |
+| Troca de IP pede Shizuku ou root | Configure a integração no menu do app ou autorize `su` |
 | APK não atualiza sobre o anterior | Confira se ambos foram assinados pelo mesmo keystore |
 
 ## Compilar localmente
@@ -339,7 +346,7 @@ O Gradle resolve Material Components, AppCompat e ZXing. Depois, o script
 alinha, assina e verifica o APK. Não é necessário instalar Gradle globalmente.
 
 O aplicativo mantém o pacote `com.fourgtwoproxy`, as preferências existentes
-e o keystore local; a versão atual é **1.3** (`versionCode=4`).
+e o keystore local; a versão atual é **1.4** (`versionCode=5`).
 
 O keystore local fica em `android/keystore.jks`, ignorado pelo Git.
 **Preserve o mesmo keystore para instalar atualizações sobre versões anteriores.**

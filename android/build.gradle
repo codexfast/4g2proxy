@@ -10,25 +10,29 @@ android {
         applicationId 'com.fourgtwoproxy'
         minSdk 23
         targetSdk 33
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
     }
 
     sourceSets {
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['src']
+            aidl.srcDirs = ['aidl']
             res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
             jniLibs.srcDirs = ['build/agent-libs']
         }
         test.java.srcDirs = ['tests']
     }
 
     testOptions.unitTests.includeAndroidResources = true
+    buildFeatures.aidl = true
     packaging {
         jniLibs.useLegacyPackaging = true
     }
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
@@ -40,6 +44,9 @@ android {
 }
 
 dependencies {
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'com.google.zxing:core:3.5.3'

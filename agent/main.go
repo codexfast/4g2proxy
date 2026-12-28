@@ -359,7 +359,8 @@ func handleControl(cmd string) string {
 // que esbarra no seccomp de Androids antigos).
 func controlJava(cmd string) string {
 	addr := os.Getenv("FOURGTWOPROXY_CTL")
-	if addr == "" {
+	token := os.Getenv("FOURGTWOPROXY_CTL_TOKEN")
+	if addr == "" || token == "" {
 		return "erro: controle indisponível (sem AgentService)"
 	}
 	conn, err := net.DialTimeout("tcp", addr, 3*time.Second)
@@ -368,7 +369,7 @@ func controlJava(cmd string) string {
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
-	if _, err := io.WriteString(conn, cmd+"\n"); err != nil {
+	if _, err := io.WriteString(conn, token+"\n"+cmd+"\n"); err != nil {
 		return "erro: " + err.Error()
 	}
 	line, err := bufio.NewReader(conn).ReadString('\n')

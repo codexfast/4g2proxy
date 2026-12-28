@@ -721,7 +721,8 @@ func (s *Server) adminHandler() http.Handler {
 		})
 	}))
 	// DELETE /api/phone/<nome> -> remove dispositivo
-	// POST   /api/phone/<nome>/airplane -> troca IP com ciclo de modo avião (5s)
+	// POST   /api/phone/<nome>/rotate -> inicia ciclo de modo avião (5s)
+	// POST   /api/phone/<nome>/airplane -> alias legado
 	mux.HandleFunc("/api/phone/", s.auth(func(w http.ResponseWriter, r *http.Request) {
 		rest := strings.TrimPrefix(r.URL.Path, "/api/phone/")
 		parts := strings.Split(rest, "/")
@@ -752,27 +753,55 @@ func (s *Server) adminHandler() http.Handler {
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 			return
 		}
-		if len(parts) != 2 || parts[1] != "airplane" || r.Method != http.MethodPost {
+		if len(parts) != 2 || (parts[1] != "airplane" && parts[1] != "rotate") {
 			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "method_not_allowed", "error": "use POST"})
 			return
 		}
 		phone := s.getPhone(name)
 		if phone == nil {
-			http.NotFound(w, r)
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "device_not_found", "error": "dispositivo não encontrado"})
+			return
+		}
+		if phone.getSession() == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "device_offline", "error": "celular offline"})
 			return
 		}
 		resp, err := phone.SendControl("rotate")
-		w.Header().Set("Content-Type", "application/json")
 		if err != nil {
 			log.Printf("[control] %s rotate: %v", name, err)
 			w.WriteHeader(http.StatusBadGateway)
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "delivery_unknown",
+				"error": "não foi possível confirmar a rotação; confira o celular antes de repetir"})
+			return
+		}
+		if strings.HasPrefix(resp, "erro:") {
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "rotation_rejected",
+				"error": strings.TrimSpace(strings.TrimPrefix(resp, "erro:"))})
+			return
+		}
+		if !strings.HasPrefix(resp, "rotação iniciada") {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "delivery_unknown",
+				"error": "resposta inesperada; confira o celular antes de repetir"})
 			return
 		}
 		log.Printf("[control] %s rotate -> %s", name, resp)
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": resp})
+		if parts[1] == "rotate" {
+			w.WriteHeader(http.StatusAccepted)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "status": "accepted", "device": name, "result": resp})
 	}))
-	// GET /qr/<nome>.png -> QR com a configuração do celular (contém token/senha).
+	// GET /qr/<nome>.png -> QR com o token de pareamento (sem senha do proxy).
 	mux.HandleFunc("/qr/", s.auth(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/qr/")
 		name = strings.TrimSuffix(name, ".png")

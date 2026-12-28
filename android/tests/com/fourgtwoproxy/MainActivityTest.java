@@ -38,6 +38,13 @@ public class MainActivityTest {
             assertFalse(AgentService.RUNNING);
         }
     }
+    @Test @Config(sdk = 23) public void android6KeepsProxyWithoutShizukuProvider() {
+        try (ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup()) {
+            assertTrue(c.get().findViewById(R.id.start_button).isEnabled());
+            assertFalse(c.get().getResources().getBoolean(R.bool.shizuku_supported));
+            assertFalse(com.fourgtwoproxy.rotation.ShizukuRotation.available());
+        }
+    }
     @Test public void pairingIsCompleteAndNeverImportsProxyCredentialsOrStartsService() {
         try (ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity a = c.get();
